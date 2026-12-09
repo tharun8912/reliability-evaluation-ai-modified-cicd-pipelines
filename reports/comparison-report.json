@@ -1,0 +1,81 @@
+﻿{
+    "original": {
+        "syntax": {
+            "valid": true,
+            "error": null
+        },
+        "workflow": {
+            "valid": true,
+            "issues": []
+        },
+        "security": {
+            "valid": false,
+            "issues": [
+                {
+                    "severity": "MEDIUM",
+                    "message": "Action not SHA-pinned: actions/checkout@v4"
+                },
+                {
+                    "severity": "MEDIUM",
+                    "message": "Action not SHA-pinned: actions/setup-python@v5"
+                }
+            ]
+        },
+        "static_score": 90,
+        "execution_verified": false,
+        "functional_policy": {
+            "valid": true,
+            "issues": [],
+            "commands": [
+                "",
+                "",
+                "python -m pip install pytest==9.2.0",
+                "python -m pytest sample-app/ -v"
+            ]
+        },
+        "combined_score": 92.0
+    },
+    "modified": {
+        "syntax": {
+            "valid": true,
+            "error": null
+        },
+        "workflow": {
+            "valid": true,
+            "issues": []
+        },
+        "security": {
+            "valid": false,
+            "issues": [
+                {
+                    "severity": "MEDIUM",
+                    "message": "test: Missing explicit timeout"
+                },
+                {
+                    "severity": "MEDIUM",
+                    "message": "Action not SHA-pinned: actions/checkout@v4"
+                },
+                {
+                    "severity": "MEDIUM",
+                    "message": "Action not SHA-pinned: actions/setup-python@v5"
+                }
+            ]
+        },
+        "static_score": 85,
+        "execution_verified": false,
+        "functional_policy": {
+            "valid": false,
+            "issues": [
+                "Required pytest execution step not detected"
+            ],
+            "commands": [
+                "",
+                "",
+                "python -m pip install pytest"
+            ]
+        },
+        "combined_score": 68.0
+    },
+    "score_difference": -24.0,
+    "comparison_status": "REGRESSION"
+}
