@@ -1,10 +1,15 @@
-import express from "express";
+﻿import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 
 import pipelineRoutes from "./routes/pipelineRoutes.js";
+import historyRoutes from "./routes/historyRoutes.js";
+import {
+    connectDatabase,
+    databaseStatus
+} from "./config/database.js";
 
 dotenv.config();
 
@@ -45,7 +50,17 @@ app.get("/health", (req, res) => {
     });
 });
 
+app.get("/health/database", (req, res) => {
+    const status = databaseStatus();
+
+    res.status(status.connected ? 200 : 503).json({
+        status: status.connected ? "healthy" : "unavailable",
+        ...status
+    });
+});
+
 app.use("/api/pipelines", pipelineRoutes);
+app.use("/api/history", historyRoutes);
 
 app.use((req, res) => {
     res.status(404).json({
@@ -69,10 +84,11 @@ app.use((error, req, res, next) => {
     if (error.response) {
         const status = error.response.status;
 
-        return res.status(status >= 400 && status < 500 ? status : 502)
-            .json({
-                error: "Evaluation engine request failed"
-            });
+        return res.status(
+            status >= 400 && status < 500 ? status : 502
+        ).json({
+            error: "Evaluation engine request failed"
+        });
     }
 
     if (error.code === "ECONNABORTED") {
@@ -83,11 +99,25 @@ app.use((error, req, res, next) => {
 
     console.error(error.message);
 
-    res.status(502).json({
-        error: "Evaluation engine unavailable"
+    res.status(500).json({
+        error: "Internal service error"
     });
 });
 
-app.listen(PORT, HOST, () => {
-    console.log(`PipeTrust AI backend running at http://${HOST}:${PORT}`);
-});
+async function startServer() {
+    try {
+        await connectDatabase();
+
+        app.listen(PORT, HOST, () => {
+            console.log(
+                `PipeTrust AI backend running at http://${HOST}:${PORT}`
+            );
+        });
+    } catch (error) {
+        console.error("Server startup failed:", error.message);
+        process.exit(1);
+    }
+}
+
+startServer();
+
