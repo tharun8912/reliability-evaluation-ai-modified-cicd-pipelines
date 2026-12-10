@@ -73,8 +73,32 @@ def ai_status():
     }
 
 
+
+from validators.yaml_validator import validate_yaml
+from validators.workflow_validator import validate_workflow
+
+
+def require_valid_workflow(workflow: str):
+    syntax = validate_yaml(workflow)
+
+    if not syntax.get("valid"):
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid YAML: provide a valid workflow mapping."
+        )
+
+    structure = validate_workflow(workflow)
+
+    if not structure.get("valid"):
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid GitHub Actions workflow structure."
+        )
+
+
 @app.post("/ai/generate")
 def ai_generate(request: GenerationRequest):
+    require_valid_workflow(request.workflow)
     try:
         modified = generate_modified_pipeline(
             request.workflow,
@@ -107,6 +131,7 @@ def ai_generate(request: GenerationRequest):
 
 @app.post("/ai/correct")
 def ai_correct(request: CorrectionRequest):
+    require_valid_workflow(request.workflow)
     try:
         corrected = correct_pipeline(
             request.workflow
