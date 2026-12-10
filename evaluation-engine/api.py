@@ -141,3 +141,11 @@ from execution.runner import execute_sample_tests
 def execution_test():
     return execute_sample_tests()
 
+
+from validators.actionlint_validator import validate_actionlint
+
+
+@app.post("/validate/actionlint")
+def actionlint_check(request: PipelineRequest):
+    return validate_actionlint(request.workflow)
+

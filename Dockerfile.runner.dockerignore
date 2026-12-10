@@ -1,0 +1,7 @@
+**
+!Dockerfile.runner
+!sample-app/
+!sample-app/**
+sample-app/**/__pycache__/
+sample-app/**/.pytest_cache/
+sample-app/**/.env*

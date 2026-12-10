@@ -14,3 +14,5 @@ coverage/
 .coverage
 .vscode/
 .idea/
+
+/tools/actionlint/
