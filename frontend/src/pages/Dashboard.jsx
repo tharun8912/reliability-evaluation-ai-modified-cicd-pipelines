@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
     ShieldCheck,
     GitBranch,
@@ -7,6 +7,7 @@ import {
     RefreshCw
 } from "lucide-react";
 import { pipelineAPI } from "../services/api";
+import DashboardCharts from "../components/dashboard/DashboardCharts";
 
 export default function App() {
     const [health, setHealth] = useState("Checking");
@@ -22,7 +23,7 @@ export default function App() {
         const [healthResult, historyResult] =
             await Promise.allSettled([
                 pipelineAPI.health(),
-                pipelineAPI.history({ limit: 10 })
+                pipelineAPI.history({ limit: 100 })
             ]);
 
         setHealth(
@@ -46,6 +47,10 @@ export default function App() {
 
     useEffect(() => {
         loadDashboard();
+
+        const interval = setInterval(loadDashboard, 30000);
+
+        return () => clearInterval(interval);
     }, []);
 
     const latest = reports[0];
@@ -154,6 +159,8 @@ export default function App() {
                     ))}
                 </div>
 
+                <DashboardCharts reports={reports} />
+
                 <section className="mt-8 rounded-xl border
                                     border-slate-800 bg-slate-900 p-6">
                     <h3 className="mb-5 text-xl font-semibold">
@@ -174,7 +181,7 @@ export default function App() {
                             </thead>
 
                             <tbody>
-                                {reports.map(report => (
+                                {reports.slice(0, 10).map(report => (
                                     <tr
                                         key={report._id}
                                         className="border-t border-slate-800"
