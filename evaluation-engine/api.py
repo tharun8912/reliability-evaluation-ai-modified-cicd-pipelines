@@ -133,3 +133,11 @@ def ai_correct(request: CorrectionRequest):
             detail="AI correction or evaluation failed"
         )
 
+
+from execution.runner import execute_sample_tests
+
+
+@app.post("/execution/test")
+def execution_test():
+    return execute_sample_tests()
+
