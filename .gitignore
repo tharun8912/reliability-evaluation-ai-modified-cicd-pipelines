@@ -16,3 +16,6 @@ coverage/
 .idea/
 
 /tools/actionlint/
+
+.coverage
+/reports/coverage/
