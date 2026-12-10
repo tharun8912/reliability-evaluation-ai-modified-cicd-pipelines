@@ -37,3 +37,99 @@ def compare_workflows(request: ComparisonRequest):
         request.original,
         request.modified
     )
+
+from ai.generator import generate_modified_pipeline
+from ai.corrector import correct_pipeline
+from ai.provider import MODEL
+from compare import evaluate
+from fastapi import HTTPException
+from pydantic import BaseModel, Field
+
+
+class GenerationRequest(BaseModel):
+    workflow: str = Field(
+        min_length=1,
+        max_length=100000
+    )
+    instruction: str = Field(
+        min_length=1,
+        max_length=5000
+    )
+
+
+class CorrectionRequest(BaseModel):
+    workflow: str = Field(
+        min_length=1,
+        max_length=100000
+    )
+
+
+@app.get("/ai/status")
+def ai_status():
+    return {
+        "provider": "ollama",
+        "model": MODEL,
+        "execution_enabled": False
+    }
+
+
+@app.post("/ai/generate")
+def ai_generate(request: GenerationRequest):
+    try:
+        modified = generate_modified_pipeline(
+            request.workflow,
+            request.instruction
+        )
+
+        original_result = evaluate(
+            request.workflow
+        )
+        modified_result = evaluate(modified)
+
+        return {
+            "model": MODEL,
+            "generated_workflow": modified,
+            "original_evaluation": original_result,
+            "modified_evaluation": modified_result,
+            "score_difference": round(
+                modified_result["combined_score"]
+                - original_result["combined_score"],
+                2
+            )
+        }
+
+    except Exception:
+        raise HTTPException(
+            status_code=502,
+            detail="AI generation or evaluation failed"
+        )
+
+
+@app.post("/ai/correct")
+def ai_correct(request: CorrectionRequest):
+    try:
+        corrected = correct_pipeline(
+            request.workflow
+        )
+
+        before = evaluate(request.workflow)
+        after = evaluate(corrected)
+
+        return {
+            "model": MODEL,
+            "corrected_workflow": corrected,
+            "before": before,
+            "after": after,
+            "score_difference": round(
+                after["combined_score"]
+                - before["combined_score"],
+                2
+            )
+        }
+
+    except Exception:
+        raise HTTPException(
+            status_code=502,
+            detail="AI correction or evaluation failed"
+        )
+
