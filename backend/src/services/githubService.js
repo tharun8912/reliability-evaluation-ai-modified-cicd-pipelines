@@ -28,7 +28,7 @@ export async function getRepositories() {
     );
 }
 
-export async function getWorkflowFiles(owner, repo) {
+export async function getWorkflowFiles(owner, repo, commitSha = null) {
     const github = createGitHubClient();
 
     const { data: repository } = await github.rest.repos.get({
@@ -39,7 +39,7 @@ export async function getWorkflowFiles(owner, repo) {
     const { data: commit } = await github.rest.repos.getCommit({
         owner,
         repo,
-        ref: repository.default_branch
+        ref: commitSha || repository.default_branch
     });
 
     const ref = commit.sha;
@@ -95,3 +95,4 @@ export async function getWorkflowFiles(owner, repo) {
 
     return workflows;
 }
+
