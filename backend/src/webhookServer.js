@@ -1,16 +1,10 @@
-﻿import express from "express";
+import express from "express";
 import dotenv from "dotenv";
 import crypto from "node:crypto";
+import mongoose from "mongoose";
 
-import {
-    processGithubEvent
-} from "./services/githubEventService.js";
-
-import {
-    claimDelivery,
-    completeDelivery,
-    releaseDelivery
-} from "./services/deliveryService.js";
+import WebhookDelivery from "./models/WebhookDelivery.js";
+import { enqueueDelivery } from "./services/queueService.js";
 
 dotenv.config();
 
@@ -20,14 +14,32 @@ const SECRET = process.env.GITHUB_WEBHOOK_SECRET;
 
 app.disable("x-powered-by");
 
-if (!SECRET) {
-    throw new Error("Webhook secret missing");
+if (
+    !SECRET ||
+    !process.env.GITHUB_OWNER ||
+    !process.env.GITHUB_REPO ||
+    !process.env.GITHUB_INSTALLATION_ID ||
+    !process.env.MONGODB_URI
+) {
+    throw new Error("Required configuration missing");
 }
 
+await mongoose.connect(process.env.MONGODB_URI, {
+    serverSelectionTimeoutMS: 5000
+});
+
+await WebhookDelivery.init();
+
+console.log("Webhook connected to MongoDB");
+
 app.get("/health", (req, res) => {
-    res.json({
-        status: "healthy",
-        service: "PipeTrust AI Webhook"
+    const connected = mongoose.connection.readyState === 1;
+
+    res.status(connected ? 200 : 503).json({
+        status: connected ? "healthy" : "unavailable",
+        service: "PipeTrust AI Webhook",
+        queue: "MongoDB",
+        connected
     });
 });
 
@@ -73,62 +85,178 @@ app.post(
             });
         }
 
-        if (!payload || typeof payload !== "object") {
+        if (
+            !payload ||
+            typeof payload !== "object" ||
+            Array.isArray(payload)
+        ) {
             return res.status(400).json({
                 error: "Invalid payload"
             });
         }
 
         const event = req.get("x-github-event");
-        const delivery = req.get("x-github-delivery");
+        const deliveryId = req.get("x-github-delivery");
 
-        const claim = claimDelivery(delivery);
-
-        if (claim === "INVALID") {
+        if (
+            !deliveryId ||
+            !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(deliveryId)
+        ) {
             return res.status(400).json({
                 error: "Invalid delivery ID"
             });
         }
 
-        if (claim === "DUPLICATE") {
+        if (event === "ping") {
             return res.status(200).json({
                 received: true,
-                duplicate: true
+                event: "ping"
             });
         }
 
-        if (claim !== "ACCEPTED") {
-            return res.status(503).json({
-                error: "Delivery capacity reached"
+        if (!["push", "pull_request"].includes(event)) {
+            return res.status(200).json({
+                received: true,
+                ignored: true
             });
         }
 
-        res.status(200).json({
-            received: true,
-            event
-        });
+        const repository =
+            `${process.env.GITHUB_OWNER}/${process.env.GITHUB_REPO}`;
+
+        if (
+            payload.repository?.full_name !== repository ||
+            String(payload.installation?.id) !==
+                process.env.GITHUB_INSTALLATION_ID
+        ) {
+            return res.status(403).json({
+                error: "Unauthorized repository"
+            });
+        }
+
+        let commit;
+        let queuedPayload;
+
+        if (event === "pull_request") {
+            const pr = payload.pull_request;
+
+            if (
+                !["opened", "synchronize", "reopened", "ready_for_review"].includes(payload.action) ||
+                pr?.base?.ref !== payload.repository.default_branch ||
+                pr?.head?.repo?.full_name !== repository ||
+                pr?.base?.repo?.full_name !== repository
+            ) {
+                return res.status(200).json({
+                    received: true,
+                    ignored: true
+                });
+            }
+
+            if (
+                !/^[a-f0-9]{40}$/i.test(pr.head.sha || "") ||
+                !/^[a-f0-9]{40}$/i.test(pr.base.sha || "")
+            ) {
+                return res.status(400).json({
+                    error: "Invalid PR commit"
+                });
+            }
+
+            commit = pr.head.sha;
+
+            queuedPayload = {
+                action: payload.action,
+                number: payload.number,
+                pull_request: {
+                    base: {
+                        sha: pr.base.sha,
+                        ref: pr.base.ref,
+                        repo: { full_name: repository }
+                    },
+                    head: {
+                        sha: pr.head.sha,
+                        repo: { full_name: repository }
+                    }
+                },
+                repository: {
+                    full_name: repository,
+                    default_branch: payload.repository.default_branch
+                },
+                installation: {
+                    id: payload.installation.id
+                }
+            };
+        } else {
+            if (
+                payload.deleted ||
+                payload.ref !== `refs/heads/${payload.repository.default_branch}`
+            ) {
+                return res.status(200).json({
+                    received: true,
+                    ignored: true
+                });
+            }
+
+            if (!/^[a-f0-9]{40}$/i.test(payload.after || "")) {
+                return res.status(400).json({
+                    error: "Invalid commit"
+                });
+            }
+
+            commit = payload.after;
+            queuedPayload = {
+                ref: payload.ref,
+                after: commit,
+                deleted: false,
+                repository: {
+                    full_name: repository,
+                    default_branch: payload.repository.default_branch
+                },
+                installation: {
+                    id: payload.installation.id
+                }
+            };
+        }
+
+        const payloadHash = crypto
+            .createHash("sha256")
+            .update(req.body)
+            .digest("hex");
 
         try {
-            const result = await processGithubEvent(
+            const result = await enqueueDelivery({
+                deliveryId: deliveryId.toLowerCase(),
+                payloadHash,
                 event,
-                payload
+                repository,
+                commit, payload: queuedPayload
+            });
+
+            console.log(
+                result.duplicate
+                    ? "Duplicate delivery:"
+                    : "Queued delivery:",
+                deliveryId
             );
 
-            completeDelivery(delivery);
-
-            console.log("Delivery:", delivery);
-            console.log("Event:", event);
-            console.log("Processing:", result.status);
+            return res.status(200).json({
+                received: true,
+                event,
+                queued: !result.duplicate,
+                duplicate: result.duplicate
+            });
 
         } catch {
-            releaseDelivery(delivery);
-            console.error("Event processing failed:", delivery);
+            console.error("Queue storage failed");
+
+            return res.status(503).json({
+                error: "Queue unavailable"
+            });
         }
     }
 );
 
 app.listen(PORT, "127.0.0.1", () => {
     console.log(
-        `PipeTrust AI Webhook running on port ${PORT}`
+        `PipeTrust AI Persistent Webhook running on port ${PORT}`
     );
 });

@@ -1,4 +1,4 @@
-import axios from "axios";
+﻿import axios from "axios";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -11,11 +11,13 @@ const engine = axios.create({
     }
 });
 
-export async function callEngine(method, path, data) {
+export async function callEngine(method, path, data, options = {}) {
     const response = await engine.request({
         method,
         url: path,
-        data
+        data,
+        timeout: options.timeout ?? 360000,
+        signal: options.signal
     });
 
     return response.data;

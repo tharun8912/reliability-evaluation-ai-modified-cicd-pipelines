@@ -1,0 +1,28 @@
+﻿{
+  "status": "COMPLETED",
+  "lastError": null,
+  "result": {
+    "status": "PROCESSED",
+    "published": 1,
+    "pullRequest": 1,
+    "baseCommit": "7dd133c47704ab30c90329a7981a8495399bef31",
+    "headCommit": "65a05f98f417c5b617ae167fc1e9dbe66acde98e",
+    "decision": "FAIL",
+    "results": [
+      {
+        "path": ".github/workflows/baseline.yml",
+        "change": "MODIFIED",
+        "originalScore": 92,
+        "modifiedScore": 68,
+        "scoreDifference": -24,
+        "regression": true,
+        "decision": "FAIL",
+        "failures": [
+          "Security policy validation failed",
+          "Functional policy validation failed",
+          "Policy score below required threshold"
+        ]
+      }
+    ]
+  }
+}
