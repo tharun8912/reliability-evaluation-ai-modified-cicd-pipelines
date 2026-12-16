@@ -1,9 +1,16 @@
+import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ACTIONLINT = ROOT / "tools" / "actionlint" / "actionlint.exe"
+ACTIONLINT = Path(
+    os.getenv("ACTIONLINT_PATH")
+    or shutil.which("actionlint")
+    or ROOT / "tools" / "actionlint" /
+    ("actionlint.exe" if os.name == "nt" else "actionlint")
+)
 
 
 def validate_actionlint(content):

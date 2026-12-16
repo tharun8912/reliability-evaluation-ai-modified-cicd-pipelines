@@ -1,4 +1,5 @@
-﻿import express from "express";
+import repositoryRoutes from "./routes/repositoryRoutes.js";
+import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
@@ -60,6 +61,7 @@ app.get("/health/database", (req, res) => {
 });
 
 app.use("/api/pipelines", pipelineRoutes);
+app.use("/api/repositories", repositoryRoutes);
 app.use("/api/history", historyRoutes);
 
 app.use((req, res) => {

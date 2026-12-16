@@ -1,0 +1,56 @@
+﻿services:
+  webhook:
+    build:
+      context: ./backend
+    command: ["node", "src/webhookServer.js"]
+    env_file:
+      - ./backend/.env
+    environment:
+      WEBHOOK_HOST: "0.0.0.0"
+      WEBHOOK_PORT: "5001"
+      MONGODB_URI: mongodb://mongodb:27017/pipetrust_ai
+      ENGINE_URL: http://engine:8000
+      GITHUB_PRIVATE_KEY_PATH: /run/secrets/github_app_key
+    secrets:
+      - github_app_key
+    ports:
+      - "127.0.0.1:5002:5001"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      engine:
+        condition: service_healthy
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build:
+      context: ./backend
+    command: ["node", "src/workerServer.js"]
+    env_file:
+      - ./backend/.env
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017/pipetrust_ai
+      ENGINE_URL: http://engine:8000
+      GITHUB_PRIVATE_KEY_PATH: /run/secrets/github_app_key
+    secrets:
+      - github_app_key
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      engine:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 11m
+    mem_limit: 512m
+    cpus: 1.0
+
+secrets:
+  github_app_key:
+    file: "${USERPROFILE}/.pipetrust/secrets/github-app.pem"

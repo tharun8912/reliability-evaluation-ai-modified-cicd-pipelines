@@ -9,7 +9,7 @@ import { enqueueDelivery } from "./services/queueService.js";
 dotenv.config();
 
 const app = express();
-const PORT = 5001;
+const PORT = Number(process.env.WEBHOOK_PORT || 5001);
 const SECRET = process.env.GITHUB_WEBHOOK_SECRET;
 
 app.disable("x-powered-by");
@@ -255,7 +255,7 @@ app.post(
     }
 );
 
-app.listen(PORT, "127.0.0.1", () => {
+app.listen(PORT, process.env.WEBHOOK_HOST || "127.0.0.1", () => {
     console.log(
         `PipeTrust AI Persistent Webhook running on port ${PORT}`
     );
