@@ -174,3 +174,9 @@ from validators.actionlint_validator import validate_actionlint
 def actionlint_check(request: PipelineRequest):
     return validate_actionlint(request.workflow)
 
+
+from security.external_scanners import scan_workflow
+@app.post("/security/scan")
+def external_security_scan(request: PipelineRequest):
+    require_valid_workflow(request.workflow)
+    return scan_workflow(request.workflow)

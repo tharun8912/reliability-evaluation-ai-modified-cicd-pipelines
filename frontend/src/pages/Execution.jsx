@@ -1,9 +1,10 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Terminal, Play } from "lucide-react";
 import { toast } from "sonner";
 import { pipelineAPI } from "../services/api";
 
 export default function Execution() {
+    const composeMode = false;
     const [result, setResult] = useState(null);
     const [loading, setLoading] = useState(false);
 
@@ -15,8 +16,8 @@ export default function Execution() {
             const response = await pipelineAPI.execute();
             setResult(response.data);
             toast.success("Execution request completed");
-        } catch {
-            toast.error("Execution failed. Check Docker Desktop.");
+        } catch (error) {
+            toast.error(error.response?.data?.error || "Execution failed. Check the execution service.");
         } finally {
             setLoading(false);
         }
@@ -40,7 +41,7 @@ export default function Execution() {
                         ["Container", "pipetrust-runner:1.0"],
                         ["Memory Limit", "512 MB"],
                         ["CPU Limit", "1 CPU"],
-                        ["Network", "Disabled"],
+                        ["Network", "Internal only"],
                         ["Filesystem", "Read-only"],
                         ["Timeout", "60 seconds"]
                     ].map(([name, value]) => (
@@ -52,9 +53,13 @@ export default function Execution() {
                 </div>
             </section>
 
+            {composeMode && <p className="rounded-lg border border-amber-700 p-3 text-amber-300">
+                Controlled runtime execution is intentionally unavailable in Docker Compose mode.
+                Static pipeline evaluation remains available.
+            </p>}
             <button
                 onClick={execute}
-                disabled={loading}
+                disabled={loading || composeMode}
                 className="flex gap-2 rounded-lg bg-blue-600 px-5 py-3 disabled:opacity-50"
             >
                 <Play size={20} />

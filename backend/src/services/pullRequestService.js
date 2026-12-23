@@ -1,18 +1,17 @@
-﻿import { getWorkflowFiles } from "./githubService.js";
+import { authorizeRepository } from "./repositoryAuthorization.js";
+import { getWorkflowFiles, createRepositoryClient } from "./githubService.js";
 import { callEngine } from "./engineService.js";
 import { evaluateQualityGate } from "./qualityGateService.js";
 import { publishCheck } from "./githubChecksService.js";
 
 export async function processPullRequest(payload, options = {}) {
-    const owner = process.env.GITHUB_OWNER;
-    const repo = process.env.GITHUB_REPO;
-    const repository = `${owner}/${repo}`;
+    const access = await authorizeRepository(payload);
+    const { owner, repo, repository } = access ?? {};
     const pr = payload.pull_request;
     const signal = options.signal;
 
     if (
-        payload.repository?.full_name !== repository ||
-        String(payload.installation?.id) !== process.env.GITHUB_INSTALLATION_ID ||
+        !repository ||
         pr?.head?.repo?.full_name !== repository ||
         pr?.base?.repo?.full_name !== repository ||
         pr?.base?.ref !== payload.repository.default_branch
@@ -29,8 +28,8 @@ export async function processPullRequest(payload, options = {}) {
 
     signal?.throwIfAborted();
 
-    const original = await getWorkflowFiles(owner, repo, pr.base.sha);
-    const modified = await getWorkflowFiles(owner, repo, pr.head.sha);
+    const original = await getWorkflowFiles(owner, repo, pr.base.sha, access);
+    const modified = await getWorkflowFiles(owner, repo, pr.head.sha, access);
 
     for (const [files, sha] of [
         [original, pr.base.sha],
@@ -127,7 +126,12 @@ export async function processPullRequest(payload, options = {}) {
             scoreDifference: delta,
             regression,
             decision,
-            failures: current.gate.failures ?? []
+            failures: current.gate.failures ?? [],
+            securityFindings: current.evaluation?.security?.issues ?? [],
+            originalFunctionalFindings: previous?.evaluation?.functional_policy?.issues ?? null,
+            modifiedFunctionalFindings: current.evaluation?.functional_policy?.issues ?? null,
+            originalSecurityFindings: previous?.evaluation?.security?.issues ?? null,
+            runtimeVerified: false
         });
     }
 
@@ -155,12 +159,45 @@ export async function processPullRequest(payload, options = {}) {
 
     signal?.throwIfAborted();
 
+    if (!Number.isSafeInteger(payload.number) || payload.number < 1) {
+        throw new Error("Invalid pull request number");
+    }
+
+    const github = await createRepositoryClient(access, repository);
+
+    const { data: latest } = await github.rest.pulls.get({
+        owner,
+        repo,
+        pull_number: payload.number
+    });
+
+    signal?.throwIfAborted();
+
+    if (
+        latest.state !== "open" ||
+        latest.head.sha !== pr.head.sha ||
+        latest.base.sha !== pr.base.sha ||
+        latest.base.ref !== pr.base.ref ||
+        latest.head.repo?.full_name !== repository ||
+        latest.base.repo?.full_name !== repository
+    ) {
+        return {
+            status: "STALE_PULL_REQUEST",
+            published: 0,
+            pullRequest: payload.number
+        };
+    }
+
     const check = await publishCheck({
         repository,
         workflow: "quality-gate",
-        path: `pull-request/${payload.number}/${pr.base.sha}`,
+        path: `pull-request/${payload.number}`,
         commit: pr.head.sha,
-        evaluation: {},
+        evaluation: {
+            security: {
+                issues: results.flatMap(r => r.securityFindings ?? [])
+            }
+        },
         regression_results: results,
         quality_gate: {
             decision,
@@ -168,7 +205,7 @@ export async function processPullRequest(payload, options = {}) {
             execution_verified: false,
             deployment_authorized: false
         }
-    });
+    }, access);
 
     console.log("Pull request:", payload.number);
     console.log("Regression gate:", decision);

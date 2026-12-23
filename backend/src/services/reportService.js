@@ -1,6 +1,7 @@
-﻿import EvaluationReport from "../models/EvaluationReport.js";
+import { manualReportScope } from "./accessPolicy.js";
+import EvaluationReport from "../models/EvaluationReport.js";
 
-export async function saveEvaluationReport(type, result) {
+export async function saveEvaluationReport(type, result, ownerId) {
     let original = null;
     let modified = null;
 
@@ -38,6 +39,7 @@ export async function saveEvaluationReport(type, result) {
         difference < 0 ? "REGRESSION" : "UNCHANGED";
 
     return EvaluationReport.create({
+        ...manualReportScope(ownerId),
         type,
         originalScore,
         modifiedScore,

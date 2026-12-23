@@ -1,6 +1,7 @@
-﻿import dotenv from "dotenv";
+import dotenv from "dotenv";
 import mongoose from "mongoose";
 
+import ConnectedRepository from "./models/ConnectedRepository.js";
 import WebhookDelivery from "./models/WebhookDelivery.js";
 
 import {
@@ -18,6 +19,7 @@ await mongoose.connect(
 );
 
 await WebhookDelivery.init();
+await ConnectedRepository.init();
 
 console.log("Worker connected to MongoDB");
 

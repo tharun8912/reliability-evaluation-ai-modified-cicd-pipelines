@@ -1,4 +1,11 @@
+import historicalScanRoutes from "./routes/historicalScanRoutes.js";
+import correctionPullRequestRoutes from "./routes/correctionPullRequestRoutes.js";
+import ConnectedRepository from "./models/ConnectedRepository.js";
+import WebhookDelivery from "./models/WebhookDelivery.js";
+import authRoutes, { requireSession } from "./routes/authRoutes.js";
 import repositoryRoutes from "./routes/repositoryRoutes.js";
+import repositoryCorrectionRoutes from "./routes/repositoryCorrectionRoutes.js";
+import RepositoryCorrection from "./models/RepositoryCorrection.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -31,7 +38,7 @@ app.use(express.json({ limit: "512kb" }));
 
 app.use(rateLimit({
     windowMs: 60 * 1000,
-    limit: 30,
+    limit: 180,
     standardHeaders: true,
     legacyHeaders: false
 }));
@@ -60,8 +67,20 @@ app.get("/health/database", (req, res) => {
     });
 });
 
+app.use("/api/auth", authRoutes);
+app.use("/api", requireSession);
+app.use("/api", rateLimit({
+    windowMs: 60 * 1000,
+    limit: 60,
+    keyGenerator: req => String(req.authSession.user.id),
+    standardHeaders: true,
+    legacyHeaders: false
+}));
 app.use("/api/pipelines", pipelineRoutes);
 app.use("/api/repositories", repositoryRoutes);
+app.use("/api/repository-corrections", repositoryCorrectionRoutes);
+app.use("/api/historical-scans", historicalScanRoutes);
+app.use("/api/correction-pull-requests", correctionPullRequestRoutes);
 app.use("/api/history", historyRoutes);
 
 app.use((req, res) => {
@@ -109,6 +128,9 @@ app.use((error, req, res, next) => {
 async function startServer() {
     try {
         await connectDatabase();
+        await ConnectedRepository.init();
+        await WebhookDelivery.init();
+        await RepositoryCorrection.init();
 
         app.listen(PORT, HOST, () => {
             console.log(

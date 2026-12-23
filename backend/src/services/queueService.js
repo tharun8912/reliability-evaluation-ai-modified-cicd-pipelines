@@ -1,4 +1,4 @@
-﻿import crypto from "node:crypto";
+import crypto from "node:crypto";
 import WebhookDelivery from "../models/WebhookDelivery.js";
 
 const LOCK_DURATION = 15 * 60 * 1000;
@@ -10,8 +10,10 @@ export async function enqueueDelivery(data) {
             payloadHash: data.payloadHash,
             event: data.event,
             repository: data.repository,
+            installationId: data.installationId,
+            repositoryId: data.repositoryId,
             commit: data.commit,
-            payload: data.payload,
+            payload: data.payload, priority: data.event === "historical_scan" ? 1 : 0,
             status: "PENDING"
         });
 
@@ -65,7 +67,7 @@ export async function claimNextDelivery() {
             }
         },
         {
-            sort: { createdAt: 1 },
+            sort: { priority: 1, createdAt: 1 },
             returnDocument: "after"
         }
     );

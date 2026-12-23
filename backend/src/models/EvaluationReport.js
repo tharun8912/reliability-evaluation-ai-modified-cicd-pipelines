@@ -1,7 +1,8 @@
-﻿import mongoose from "mongoose";
+import mongoose from "mongoose";
 
 const evaluationReportSchema = new mongoose.Schema(
     {
+        ownerId: { type: Number, required: true, index: true },
         type: {
             type: String,
             enum: ["evaluation", "comparison", "generation", "correction"],
@@ -59,7 +60,7 @@ const evaluationReportSchema = new mongoose.Schema(
     }
 );
 
-evaluationReportSchema.index({ createdAt: -1 });
+evaluationReportSchema.index({ ownerId: 1, createdAt: -1 });
 evaluationReportSchema.index({ type: 1, createdAt: -1 });
 
 export default mongoose.model(

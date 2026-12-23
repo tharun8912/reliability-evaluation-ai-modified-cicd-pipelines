@@ -1,4 +1,5 @@
-﻿import { useState } from "react";
+import WhatIfSimulation from "../components/dashboard/WhatIfSimulation.jsx";
+import { useState } from "react";
 import { GitCompare, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -76,7 +77,35 @@ export default function Compare() {
                 </p>
             </div>
 
-            <div className="grid gap-5 xl:grid-cols-2">
+                        <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                    const baseline = [
+                        "name: Baseline CI",
+                        "on: push",
+                        "permissions:",
+                        "  contents: read",
+                        "jobs:",
+                        "  test:",
+                        "    runs-on: ubuntu-latest",
+                        "    timeout-minutes: 10",
+                        "    steps:",
+                        "      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+                        "      - run: python -m pytest"
+                    ].join("\n");
+                    setOriginal(baseline);
+                    setModified(baseline.replace(
+                        "python -m pytest",
+                        "echo Build complete"
+                    ));
+                    setResult(null);
+                }}
+                className="rounded-lg border border-blue-500 px-4 py-2 text-blue-400"
+            >
+                Load Regression Demo
+            </button>
+<div className="grid gap-5 xl:grid-cols-2">
                 <YamlEditor
                     title="Original Workflow"
                     value={original}
@@ -105,6 +134,8 @@ export default function Compare() {
 
                 {loading ? "Comparing..." : "Compare Pipelines"}
             </button>
+
+            <WhatIfSimulation original={original} modified={modified} />
 
             {result && (
                 <>
@@ -144,7 +175,7 @@ export default function Compare() {
                             </p>
 
                             <p className="mt-2 text-sm">
-                                {result.comparison_status}
+                                {result.original?.syntax?.valid !== true || result.modified?.syntax?.valid !== true || result.original?.workflow?.valid !== true || result.modified?.workflow?.valid !== true ? "INVALID INPUT" : result.comparison_status}
                             </p>
                         </div>
                     </div>
@@ -184,7 +215,8 @@ export default function Compare() {
                         </ResponsiveContainer>
                     </section>
 
-                    <div className="grid gap-5 xl:grid-cols-2">
+                                
+<div className="grid gap-5 xl:grid-cols-2">
                         <div>
                             <h2 className="mb-4 text-xl font-semibold">
                                 Original Evaluation

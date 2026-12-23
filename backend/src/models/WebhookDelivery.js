@@ -15,8 +15,10 @@ const webhookDeliverySchema = new mongoose.Schema(
         event: {
             type: String,
             required: true,
-            enum: ["push", "pull_request"]
+            enum: ["push", "pull_request", "initial_scan", "historical_scan"]
         },
+        priority: { type: Number, default: 0 }, installationId: { type: Number },
+        repositoryId: { type: Number },
         repository: {
             type: String,
             required: true
@@ -86,6 +88,8 @@ webhookDeliverySchema.index({
     status: 1,
     lockedUntil: 1
 });
+
+webhookDeliverySchema.index({ installationId: 1, repositoryId: 1, createdAt: -1 });
 
 export default mongoose.model(
     "WebhookDelivery",

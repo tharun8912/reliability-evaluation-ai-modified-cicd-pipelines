@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { createGitHubClient } from "./githubService.js";
+import { createRepositoryClient } from "./githubService.js";
 
 export function getCheckIdentifier(report) {
     return "pipetrust-v1-" + crypto
@@ -12,8 +12,8 @@ export function getCheckIdentifier(report) {
         .digest("hex");
 }
 
-export async function publishCheck(report) {
-    const github = createGitHubClient();
+export async function publishCheck(report, access = null) {
+    const github = await createRepositoryClient(access, report.repository);
     const [owner, repo] = report.repository.split("/");
     const gate = report.quality_gate;
 
@@ -42,7 +42,19 @@ export async function publishCheck(report) {
         `${r.path}: ${r.change} | ${r.originalScore ?? "N/A"} -> ${r.modifiedScore ?? "N/A"} | ${r.decision}`
     ),
     "",
-    "Runtime execution is not verified.",
+    "### Detailed change impact",
+        ...(report.regression_results ?? []).flatMap(r => [
+            `Workflow: ${r.path}`,
+            `Change: ${r.change}`,
+            `Decision: ${r.decision}`,
+            ...(r.reason ? [`Reason: ${r.reason}`] : []),
+            ...(r.failures ?? []).map(f => `Policy failure: ${typeof f === "string" ? f : JSON.stringify(f)}`),
+            ...(r.modifiedFunctionalFindings ?? []).map(f => `Functional finding: ${typeof f === "string" ? f : JSON.stringify(f)}`),
+            ""
+        ]),
+        "### Recommended actions",
+        "Review failed policy checks, restore required tests and resolve security findings before merging.",
+        "Runtime execution is not verified.",
         "This check evaluates configured workflow policies."
     ].join("\n");
 

@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
     ResponsiveContainer,
     BarChart,
@@ -68,6 +68,8 @@ export default function RepositoryMonitor() {
                 }
             } catch (err) {
                 if (!controller.signal.aborted) {
+                    setData(null);
+                    setSelected(null);
                     setError(err.message);
                 }
             } finally {
@@ -146,7 +148,7 @@ export default function RepositoryMonitor() {
                         Repository Monitoring
                     </h2>
                     <p className="mt-1 text-sm text-slate-400">
-                        GitHub push and pull request evaluations
+                        GitHub initial scans, push and pull request evaluations
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
                         {updated
@@ -166,7 +168,7 @@ export default function RepositoryMonitor() {
             {error && (
                 <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-red-400">
                     Monitoring API unavailable: {error}
-                    {data && " — displaying last successful response."}
+
                 </div>
             )}
 
@@ -243,7 +245,8 @@ export default function RepositoryMonitor() {
                         className="rounded-lg border border-slate-700 bg-slate-800 p-2 text-sm"
                     >
                         <option value="all">All events</option>
-                        <option value="push">Push events</option>
+                        <option value="initial_scan">Initial scans</option>
+                            <option value="push">Push events</option>
                         <option value="pull_request">Pull requests</option>
                     </select>
                 </div>

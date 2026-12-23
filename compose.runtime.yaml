@@ -1,0 +1,28 @@
+services:
+  runtime:
+    build:
+      context: .
+      dockerfile: runtime-service/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 64
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    networks:
+      - runtime_internal
+  backend:
+    environment:
+      ALLOW_CONTROLLED_EXECUTION: "true"
+      RUNTIME_URL: http://runtime:8080
+    networks:
+      - default
+      - runtime_internal
+networks:
+  runtime_internal:
+    internal: true

@@ -1,8 +1,11 @@
+import { authorizeRepository } from "./services/repositoryAuthorization.js";
 import express from "express";
 import dotenv from "dotenv";
 import crypto from "node:crypto";
 import mongoose from "mongoose";
 
+import ConnectedRepository from "./models/ConnectedRepository.js";
+import { validId } from "./services/accessPolicy.js";
 import WebhookDelivery from "./models/WebhookDelivery.js";
 import { enqueueDelivery } from "./services/queueService.js";
 
@@ -16,9 +19,6 @@ app.disable("x-powered-by");
 
 if (
     !SECRET ||
-    !process.env.GITHUB_OWNER ||
-    !process.env.GITHUB_REPO ||
-    !process.env.GITHUB_INSTALLATION_ID ||
     !process.env.MONGODB_URI
 ) {
     throw new Error("Required configuration missing");
@@ -29,6 +29,7 @@ await mongoose.connect(process.env.MONGODB_URI, {
 });
 
 await WebhookDelivery.init();
+await ConnectedRepository.init();
 
 console.log("Webhook connected to MongoDB");
 
@@ -114,6 +115,21 @@ app.post(
             });
         }
 
+        if (event === "installation" || event === "installation_repositories") {
+            const installationId = payload.installation?.id;
+            if (!validId(installationId)) return res.status(400).json({ error: "Invalid installation" });
+
+            if (event === "installation" && ["deleted", "suspend"].includes(payload.action)) {
+                await ConnectedRepository.updateMany({ installationId }, { $set: { active: false } });
+            } else if (event === "installation_repositories" && payload.action === "removed") {
+                const ids = (Array.isArray(payload.repositories_removed) ? payload.repositories_removed : [])
+                    .map(r => r.id).filter(validId);
+                await ConnectedRepository.updateMany({ installationId, repositoryId: { $in: ids } },
+                    { $set: { active: false } });
+            }
+            return res.json({ received: true });
+        }
+
         if (!["push", "pull_request"].includes(event)) {
             return res.status(200).json({
                 received: true,
@@ -121,17 +137,11 @@ app.post(
             });
         }
 
-        const repository =
-            `${process.env.GITHUB_OWNER}/${process.env.GITHUB_REPO}`;
+        const access = await authorizeRepository(payload);
+        const repository = access?.repository;
 
-        if (
-            payload.repository?.full_name !== repository ||
-            String(payload.installation?.id) !==
-                process.env.GITHUB_INSTALLATION_ID
-        ) {
-            return res.status(403).json({
-                error: "Unauthorized repository"
-            });
+        if (!repository) {
+            return res.status(200).json({ received: true, ignored: true, reason: "Repository not connected" });
         }
 
         let commit;
@@ -178,6 +188,7 @@ app.post(
                     }
                 },
                 repository: {
+                    id: access.repositoryId,
                     full_name: repository,
                     default_branch: payload.repository.default_branch
                 },
@@ -208,6 +219,7 @@ app.post(
                 after: commit,
                 deleted: false,
                 repository: {
+                    id: access.repositoryId,
                     full_name: repository,
                     default_branch: payload.repository.default_branch
                 },
@@ -228,6 +240,8 @@ app.post(
                 payloadHash,
                 event,
                 repository,
+                installationId: access.installationId,
+                repositoryId: access.repositoryId,
                 commit, payload: queuedPayload
             });
 

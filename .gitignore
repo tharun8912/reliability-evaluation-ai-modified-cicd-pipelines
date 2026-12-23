@@ -19,3 +19,5 @@ coverage/
 
 .coverage
 /reports/coverage/
+
+/backend/.env.auth

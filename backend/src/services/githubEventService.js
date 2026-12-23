@@ -1,3 +1,4 @@
+import { authorizeRepository } from "./repositoryAuthorization.js";
 import { processPullRequest } from "./pullRequestService.js";
 import { getWorkflowFiles } from "./githubService.js";
 import { callEngine } from "./engineService.js";
@@ -21,18 +22,15 @@ export async function processGithubEvent(
         return processPullRequest(payload, options);
     }
 
-    if (event !== "push") {
+    if (!["push", "initial_scan", "historical_scan"].includes(event)) {
         return { status: "IGNORED" };
     }
 
-    const owner = process.env.GITHUB_OWNER;
-    const repo = process.env.GITHUB_REPO;
-    const repository = `${owner}/${repo}`;
+    const access = await authorizeRepository(payload);
+    const { owner, repo, repository } = access ?? {};
 
     if (
-        payload.repository?.full_name !== repository ||
-        String(payload.installation?.id) !==
-            process.env.GITHUB_INSTALLATION_ID
+        !repository
     ) {
         return { status: "UNAUTHORIZED_REPOSITORY" };
     }
@@ -57,7 +55,7 @@ export async function processGithubEvent(
     const workflows = await getWorkflowFiles(
         owner,
         repo,
-        commit
+        commit, access
     );
 
     signal?.throwIfAborted();
@@ -80,6 +78,7 @@ export async function processGithubEvent(
     }
 
     let published = 0;
+    const results = [];
 
     for (const workflow of workflows) {
         signal?.throwIfAborted();
@@ -113,6 +112,16 @@ export async function processGithubEvent(
 
         signal?.throwIfAborted();
 
+        results.push({
+            path: workflow.path, change: "SNAPSHOT",
+            originalScore: null, modifiedScore: qualityGate.score,
+            decision: qualityGate.decision, failures: qualityGate.failures,
+            securityFindings: evaluation.security?.issues ?? []
+        });
+
+        // An initial scan is read-only; only genuine push/PR events publish Checks.
+        if (event === "initial_scan" || event === "historical_scan") continue;
+
         if (options.beforePublish) {
             await options.beforePublish();
         }
@@ -127,7 +136,7 @@ export async function processGithubEvent(
             evaluation,
             actionlint,
             quality_gate: qualityGate
-        });
+        }, access);
 
         published++;
 
@@ -139,9 +148,13 @@ export async function processGithubEvent(
     }
 
     return {
-        status: published > 0
+        status: results.length > 0
             ? "PROCESSED"
             : "NO_WORKFLOWS",
-        published
+        published,
+        decision: results.length === 0 ? null :
+            results.some(r => r.decision === "FAIL") ? "FAIL" :
+            results.some(r => r.decision === "INCONCLUSIVE") ? "INCONCLUSIVE" : "PASS",
+        results
     };
 }

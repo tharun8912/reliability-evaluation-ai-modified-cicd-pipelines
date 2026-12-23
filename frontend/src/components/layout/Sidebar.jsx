@@ -1,4 +1,4 @@
-﻿import { NavLink } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import {
     ShieldCheck,
     LayoutDashboard,
@@ -26,10 +26,10 @@ const navigation = [
 
 export default function Sidebar() {
     return (
-        <aside className="flex w-64 shrink-0 flex-col border-r border-slate-800 bg-slate-900 min-h-screen p-4">
-            <div className="flex items-center gap-3 px-2 py-5">
+        <aside className="flex h-full w-16 shrink-0 flex-col overflow-y-auto border-r border-slate-800 bg-slate-900 p-2 md:w-64 md:p-4">
+            <div className="flex items-center gap-3 px-2 py-4">
                 <ShieldCheck size={32} className="text-blue-400" />
-                <div>
+                <div className="hidden md:block">
                     <h1 className="text-xl font-bold">PipeTrust AI</h1>
                     <p className="text-xs text-slate-400">
                         CI/CD Reliability
@@ -37,18 +37,20 @@ export default function Sidebar() {
                 </div>
             </div>
 
-            <p className="mb-3 mt-6 px-3 text-xs font-semibold tracking-widest text-slate-500">
+            <p className="hidden md:block mb-3 mt-6 px-3 text-xs font-semibold tracking-widest text-slate-500">
                 WORKSPACE
             </p>
 
-            <nav className="space-y-1">
+            <nav className="space-y-1 py-3">
                 {navigation.map(({ name, path, icon: Icon }) => (
                     <NavLink
                         key={path}
                         to={path}
                         end={path === "/"}
+                        title={name}
+                        aria-label={name}
                         className={({ isActive }) =>
-                            `flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition ${
+                            `flex items-center justify-center gap-3 rounded-lg py-3 text-sm transition md:justify-start md:px-3 ${
                                 isActive
                                     ? "bg-blue-600/20 text-blue-400"
                                     : "text-slate-400 hover:bg-slate-800 hover:text-white"
@@ -56,12 +58,12 @@ export default function Sidebar() {
                         }
                     >
                         <Icon size={18} />
-                        {name}
+                        <span className="hidden md:inline">{name}</span>
                     </NavLink>
                 ))}
             </nav>
 
-            <div className="mt-auto border-t border-slate-800 pt-4">
+            <div className="mt-auto hidden md:block border-t border-slate-800 pt-4">
                 <p className="text-xs text-slate-500">
                     PipeTrust AI v1.0.0
                 </p>

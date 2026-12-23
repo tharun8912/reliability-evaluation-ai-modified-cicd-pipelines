@@ -1,5 +1,6 @@
-﻿import express from "express";
+import express from "express";
 import mongoose from "mongoose";
+import { manualReportScope } from "../services/accessPolicy.js";
 import EvaluationReport from "../models/EvaluationReport.js";
 
 const router = express.Router();
@@ -16,7 +17,7 @@ router.get("/", async (req, res, next) => {
             10000
         );
 
-        const filter = {};
+        const filter = manualReportScope(req.authSession.user.id);
 
         if (req.query.type) {
             const allowed = [
@@ -57,7 +58,7 @@ router.get("/:id", async (req, res, next) => {
         }
 
         const report = await EvaluationReport
-            .findById(req.params.id)
+            .findOne({ ...manualReportScope(req.authSession.user.id), _id: req.params.id })
             .lean();
 
         if (!report) {
@@ -81,7 +82,7 @@ router.delete("/:id", async (req, res, next) => {
         }
 
         const report = await EvaluationReport
-            .findByIdAndDelete(req.params.id);
+            .findOneAndDelete({ ...manualReportScope(req.authSession.user.id), _id: req.params.id });
 
         if (!report) {
             return res.status(404).json({

@@ -1,4 +1,5 @@
-﻿import { lazy, Suspense } from "react";
+import AuthGate from "./components/AuthGate";
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 import Sidebar from "./components/layout/Sidebar";
 
@@ -11,19 +12,19 @@ const Execution = lazy(() => import("./pages/Execution"));
 const History = lazy(() => import("./pages/History"));
 const Settings = lazy(() => import("./pages/Settings"));
 
-export default function App() {
+function Workspace({ repositoryPanel }) {
     return (
-        <div className="flex min-h-screen bg-slate-950 text-slate-100">
+        <div className="flex min-h-0 flex-1 overflow-hidden bg-slate-950 text-slate-100">
             <Sidebar />
 
-            <main className="min-w-0 flex-1">
+            <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
                 <Suspense fallback={
                     <div className="p-8 text-slate-400">
                         Loading module...
                     </div>
                 }>
                     <Routes>
-                        <Route path="/" element={<Dashboard />} />
+                        <Route path="/" element={<Dashboard repositoryPanel={repositoryPanel} />} />
                         <Route path="/evaluate" element={<Evaluate />} />
                         <Route path="/compare" element={<Compare />} />
 
@@ -47,5 +48,12 @@ export default function App() {
                 </Suspense>
             </main>
         </div>
+    );
+}
+export default function App() {
+    return (
+        <AuthGate>
+            {repositoryPanel => <Workspace repositoryPanel={repositoryPanel} />}
+        </AuthGate>
     );
 }
